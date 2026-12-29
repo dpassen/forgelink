@@ -113,12 +113,19 @@ pub struct LinkRequest {
     pub lines: Option<Lines>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RemoteUrlForm {
+    Standard,
+    ScpLike,
+}
+
 /// Information parsed from a Git remote's fetch URL.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RemoteInfo {
     hostname: String,
     port: Option<u16>,
     scheme: gix::url::Scheme,
+    url_form: RemoteUrlForm,
     repository: String,
 }
 

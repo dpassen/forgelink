@@ -10,6 +10,7 @@ fn remote_info(
         hostname: hostname.to_string(),
         port,
         scheme,
+        url_form: RemoteUrlForm::Standard,
         repository: repository.to_string(),
     }
 }
@@ -95,7 +96,10 @@ fn normalizes_repeated_slashes() {
 
 #[test]
 fn scp_like_ssh_url() {
-    let expected = remote_info("github.com", None, gix::url::Scheme::Ssh, "user/repo");
+    let expected = RemoteInfo {
+        url_form: RemoteUrlForm::ScpLike,
+        ..remote_info("github.com", None, gix::url::Scheme::Ssh, "user/repo")
+    };
     let url = gix::url::parse("git@github.com:user/repo.git").unwrap();
     let actual = location_from_url(&url).unwrap();
     assert_eq!(expected, actual);
