@@ -31,6 +31,23 @@ fn https_url_without_dot_git() {
 }
 
 #[test]
+fn https_repository_path_excludes_query() {
+    let url = gix::url::parse("https://github.com/user/repo.git?foo=bar").unwrap();
+    let remote = location_from_url(&url).unwrap();
+
+    assert_eq!(remote.repository(), "user/repo");
+}
+
+#[test]
+fn https_repository_path_excludes_fragment_but_keeps_encoded_delimiters() {
+    let url =
+        gix::url::parse("https://git.example.com/user/repo%3Fpart%23name.git#section").unwrap();
+    let remote = location_from_url(&url).unwrap();
+
+    assert_eq!(remote.repository(), "user/repo?part#name");
+}
+
+#[test]
 fn rejects_missing_repository_path() {
     let url = gix::url::parse("https://github.com").unwrap();
     let error = location_from_url(&url).unwrap_err();
