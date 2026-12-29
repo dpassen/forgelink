@@ -88,7 +88,7 @@ fn location_from_url(url: &gix::Url) -> Result<RemoteInfo> {
         .host()
         .ok_or_else(|| Error::InvalidRemoteUrl("missing host".to_string()))?
         .to_string();
-    let repository = repository_path(&url.path.to_str_lossy())?;
+    let repository = repository_path(&url.path_query_fragment().path.to_str_lossy())?;
 
     Ok(RemoteInfo {
         hostname,
