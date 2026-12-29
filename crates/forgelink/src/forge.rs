@@ -1,7 +1,9 @@
+use std::borrow::Cow;
+
 use iri_string::percent_encode::PercentEncodedForUri;
 use percent_encoding::percent_decode_str;
 
-use crate::{Error, ForgeTarget, GitRef, Lines, LinkRequest, RemoteInfo, Result};
+use crate::{Error, ForgeTarget, GitRef, Lines, LinkRequest, RemoteInfo, RemoteUrlForm, Result};
 
 /// Looks for an exact match against a known forge host.
 ///
@@ -234,10 +236,9 @@ fn invalid_azure_devops_ssh_path() -> Error {
     Error::InvalidRemoteUrl("invalid Azure DevOps SSH repository path".to_string())
 }
 
-fn decode_azure_devops_path_segment(segment: &str) -> Result<String> {
+fn decode_azure_devops_path_segment(segment: &str) -> Result<Cow<'_, str>> {
     percent_decode_str(segment)
         .decode_utf8()
-        .map(|segment| segment.into_owned())
         .map_err(|_| invalid_azure_devops_ssh_path())
 }
 
@@ -289,9 +290,19 @@ fn azure_devops_web_location(
             return Err(invalid_azure_devops_ssh_path());
         }
 
-        let organization = decode_azure_devops_path_segment(organization)?;
-        let project = decode_azure_devops_path_segment(project)?;
-        let repository = decode_azure_devops_path_segment(repository)?;
+        // gix decodes URL-form SSH paths but leaves SCP-style paths as written.
+        let (organization, project, repository) = match remote.url_form {
+            RemoteUrlForm::ScpLike => (
+                decode_azure_devops_path_segment(organization)?,
+                decode_azure_devops_path_segment(project)?,
+                decode_azure_devops_path_segment(repository)?,
+            ),
+            RemoteUrlForm::Standard => (
+                Cow::Borrowed(*organization),
+                Cow::Borrowed(*project),
+                Cow::Borrowed(*repository),
+            ),
+        };
 
         if modern_ssh {
             location.base_url = "https://dev.azure.com".to_string();

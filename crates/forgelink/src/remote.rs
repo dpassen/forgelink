@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use gix::{bstr::ByteSlice, error::MetadataValue};
 
-use crate::{Error, GitRef, RemoteInfo, Result};
+use crate::{Error, GitRef, RemoteInfo, RemoteUrlForm, Result};
 
 pub fn discover(path: &Path) -> Result<gix::Repository> {
     gix::discover(path).map_err(|e| Error::RepositoryNotFound(Box::new(e)))
@@ -90,10 +90,17 @@ fn location_from_url(url: &gix::Url) -> Result<RemoteInfo> {
         .to_string();
     let repository = repository_path(&url.path_query_fragment().path.to_str_lossy())?;
 
+    let url_form = if url.scheme == gix::url::Scheme::Ssh && url.serialize_alternative_form {
+        RemoteUrlForm::ScpLike
+    } else {
+        RemoteUrlForm::Standard
+    };
+
     Ok(RemoteInfo {
         hostname,
         port: url.port,
         scheme: url.scheme.clone(),
+        url_form,
         repository,
     })
 }

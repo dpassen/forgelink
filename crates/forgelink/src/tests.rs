@@ -502,6 +502,7 @@ fn build_link_accepts_target_for_ssh_alias() {
         hostname: "gh-work".to_string(),
         port: None,
         scheme: gix::url::Scheme::Ssh,
+        url_form: RemoteUrlForm::ScpLike,
         repository: "user/repo".to_string(),
     };
 
@@ -553,6 +554,7 @@ fn azure_devops_ssh_uses_web_host() {
         hostname: "ssh.dev.azure.com".to_string(),
         port: None,
         scheme: gix::url::Scheme::Ssh,
+        url_form: RemoteUrlForm::ScpLike,
         repository: "v3/organization/project/repository".to_string(),
     };
 
@@ -567,6 +569,7 @@ fn azure_devops_ssh_normalizes_repository_path() {
         hostname: "ssh.dev.azure.com".to_string(),
         port: None,
         scheme: gix::url::Scheme::Ssh,
+        url_form: RemoteUrlForm::ScpLike,
         repository: "v3/organization/project/repository".to_string(),
     };
 
@@ -581,6 +584,7 @@ fn azure_devops_legacy_ssh_uses_web_host() {
         hostname: "vs-ssh.visualstudio.com".to_string(),
         port: None,
         scheme: gix::url::Scheme::Ssh,
+        url_form: RemoteUrlForm::ScpLike,
         repository: "v3/organization/project/repository".to_string(),
     };
 
@@ -598,6 +602,7 @@ fn azure_devops_legacy_ssh_normalizes_repository_path() {
         hostname: "vs-ssh.visualstudio.com".to_string(),
         port: None,
         scheme: gix::url::Scheme::Ssh,
+        url_form: RemoteUrlForm::ScpLike,
         repository: "v3/organization/project/repository".to_string(),
     };
 
@@ -612,6 +617,7 @@ fn azure_devops_https_preserves_web_location() {
         hostname: "dev.azure.com".to_string(),
         port: None,
         scheme: gix::url::Scheme::Https,
+        url_form: RemoteUrlForm::Standard,
         repository: "organization/project/_git/repository".to_string(),
     };
 
@@ -627,6 +633,7 @@ fn azure_devops_https_organization_named_v3_is_not_an_ssh_path() {
         hostname: "dev.azure.com".to_string(),
         port: None,
         scheme: gix::url::Scheme::Https,
+        url_form: RemoteUrlForm::Standard,
         repository: "v3/project/_git/repository".to_string(),
     };
 
@@ -641,6 +648,7 @@ fn azure_devops_legacy_https_preserves_web_location() {
         hostname: "organization.visualstudio.com".to_string(),
         port: None,
         scheme: gix::url::Scheme::Https,
+        url_form: RemoteUrlForm::Standard,
         repository: "DefaultCollection/project/_git/repository".to_string(),
     };
 
@@ -659,6 +667,7 @@ fn azure_devops_rejects_malformed_ssh_repository_path() {
         hostname: "ssh.dev.azure.com".to_string(),
         port: None,
         scheme: gix::url::Scheme::Ssh,
+        url_form: RemoteUrlForm::ScpLike,
         repository: "organization/project/repository".to_string(),
     };
 
@@ -673,6 +682,7 @@ fn azure_devops_target_normalizes_ssh_alias_repository_path() {
         hostname: "ado-work".to_string(),
         port: None,
         scheme: gix::url::Scheme::Ssh,
+        url_form: RemoteUrlForm::ScpLike,
         repository: "v3/organization/project/repository".to_string(),
     };
     let target = ForgeTarget::new("https://dev.azure.com", Forge::AzureDevOps).unwrap();
@@ -688,6 +698,7 @@ fn azure_devops_legacy_target_normalizes_ssh_alias_repository_path() {
         hostname: "ado-work".to_string(),
         port: None,
         scheme: gix::url::Scheme::Ssh,
+        url_form: RemoteUrlForm::ScpLike,
         repository: "v3/organization/project/repository".to_string(),
     };
     let target =
@@ -719,6 +730,18 @@ fn project_link_azure_devops_ssh_decodes_percent_encoded_names() {
     assert_eq!(
         url,
         "https://dev.azure.com/organization/My%20Project/_git/My%20Repository"
+    );
+}
+
+#[test]
+fn project_link_azure_devops_ssh_url_decodes_path_only_once() {
+    let dir = init_repo("ssh://git@ssh.dev.azure.com/v3/organization/Project%2520Name/repository");
+
+    let url = project_link(dir.path(), "origin", automatic_target).unwrap();
+
+    assert_eq!(
+        url,
+        "https://dev.azure.com/organization/Project%2520Name/_git/repository"
     );
 }
 
