@@ -68,7 +68,7 @@ pub(crate) fn detect(host: &str) -> Option<Forge> {
 }
 
 pub(crate) struct WebLocation {
-    pub(crate) base_url: String,
+    pub(crate) target: ForgeTarget,
     pub(crate) repository: String,
 }
 
@@ -111,11 +111,11 @@ impl Forge {
     pub(crate) fn web_location(
         self,
         remote: &RemoteInfo,
-        target: Option<&ForgeTarget>,
+        configured_target: Option<ForgeTarget>,
     ) -> Result<WebLocation> {
         match self {
-            Forge::AzureDevOps => azure_devops_web_location(remote, target),
-            _ => Ok(default_web_location(remote)),
+            Forge::AzureDevOps => azure_devops_web_location(remote, configured_target),
+            _ => default_web_location(remote, self, configured_target),
         }
     }
 
@@ -132,11 +132,23 @@ impl Forge {
     }
 }
 
-fn default_web_location(remote: &RemoteInfo) -> WebLocation {
-    WebLocation {
-        base_url: format!("https://{}", remote.web_authority()),
+fn default_web_location(
+    remote: &RemoteInfo,
+    forge: Forge,
+    configured_target: Option<ForgeTarget>,
+) -> Result<WebLocation> {
+    let target = match configured_target {
+        Some(target) => target,
+        None => infer_https_target(remote, forge)?,
+    };
+    Ok(WebLocation {
+        target,
         repository: remote.repository().to_string(),
-    }
+    })
+}
+
+fn infer_https_target(remote: &RemoteInfo, forge: Forge) -> Result<ForgeTarget> {
+    ForgeTarget::new(&format!("https://{}", remote.web_authority()), forge)
 }
 
 fn git_ref_str(git_ref: &GitRef) -> &str {
@@ -267,9 +279,8 @@ fn azure_devops_target_contains_organization(
 
 fn azure_devops_web_location(
     remote: &RemoteInfo,
-    target: Option<&ForgeTarget>,
+    configured_target: Option<ForgeTarget>,
 ) -> Result<WebLocation> {
-    let mut location = default_web_location(remote);
     let modern_ssh = remote.hostname().eq_ignore_ascii_case("ssh.dev.azure.com");
     let legacy_ssh = remote
         .hostname()
@@ -281,46 +292,58 @@ fn azure_devops_web_location(
             .next()
             .is_some_and(|segment| segment.eq_ignore_ascii_case("v3"));
 
-    if modern_ssh || legacy_ssh || ssh_path {
-        let segments: Vec<_> = remote.repository().split('/').collect();
-        let [version, organization, project, repository] = segments.as_slice() else {
-            return Err(invalid_azure_devops_ssh_path());
-        };
-        if !version.eq_ignore_ascii_case("v3") {
-            return Err(invalid_azure_devops_ssh_path());
-        }
-
-        // gix decodes URL-form SSH paths but leaves SCP-style paths as written.
-        let (organization, project, repository) = match remote.url_form {
-            RemoteUrlForm::ScpLike => (
-                decode_azure_devops_path_segment(organization)?,
-                decode_azure_devops_path_segment(project)?,
-                decode_azure_devops_path_segment(repository)?,
-            ),
-            RemoteUrlForm::Standard => (
-                Cow::Borrowed(*organization),
-                Cow::Borrowed(*project),
-                Cow::Borrowed(*repository),
-            ),
-        };
-
-        if modern_ssh {
-            location.base_url = "https://dev.azure.com".to_string();
-        } else if legacy_ssh {
-            location.base_url = format!("https://{organization}.visualstudio.com");
-        }
-
-        let target_contains_organization = match target {
-            Some(target) => azure_devops_target_contains_organization(target, &organization)?,
-            None => legacy_ssh,
-        };
-        location.repository = if target_contains_organization {
-            format!("{project}/_git/{repository}")
-        } else {
-            format!("{organization}/{project}/_git/{repository}")
-        };
+    if !(modern_ssh || legacy_ssh || ssh_path) {
+        return default_web_location(remote, Forge::AzureDevOps, configured_target);
     }
-    Ok(location)
+
+    let segments: Vec<_> = remote.repository().split('/').collect();
+    let [version, organization, project, repository] = segments.as_slice() else {
+        return Err(invalid_azure_devops_ssh_path());
+    };
+    if !version.eq_ignore_ascii_case("v3") {
+        return Err(invalid_azure_devops_ssh_path());
+    }
+
+    // gix decodes URL-form SSH paths but leaves SCP-style paths as written.
+    let (organization, project, repository) = match remote.url_form {
+        RemoteUrlForm::ScpLike => (
+            decode_azure_devops_path_segment(organization)?,
+            decode_azure_devops_path_segment(project)?,
+            decode_azure_devops_path_segment(repository)?,
+        ),
+        RemoteUrlForm::Standard => (
+            Cow::Borrowed(*organization),
+            Cow::Borrowed(*project),
+            Cow::Borrowed(*repository),
+        ),
+    };
+
+    let (target, target_contains_organization) = match configured_target {
+        Some(target) => {
+            let contains_organization =
+                azure_devops_target_contains_organization(&target, &organization)?;
+            (target, contains_organization)
+        }
+        None if modern_ssh => (
+            ForgeTarget::new("https://dev.azure.com", Forge::AzureDevOps)?,
+            false,
+        ),
+        None if legacy_ssh => (
+            ForgeTarget::new(
+                &format!("https://{organization}.visualstudio.com"),
+                Forge::AzureDevOps,
+            )?,
+            true,
+        ),
+        None => (infer_https_target(remote, Forge::AzureDevOps)?, false),
+    };
+    let repository = if target_contains_organization {
+        format!("{project}/_git/{repository}")
+    } else {
+        format!("{organization}/{project}/_git/{repository}")
+    };
+
+    Ok(WebLocation { target, repository })
 }
 
 fn azure_devops(target: &ForgeTarget, req: &LinkRequest) -> Result<String> {
