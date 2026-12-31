@@ -775,6 +775,19 @@ fn project_link_azure_devops_legacy_ssh_end_to_end() {
 }
 
 #[test]
+fn project_link_azure_devops_legacy_ssh_prefers_configured_target() {
+    let dir = init_repo("organization@vs-ssh.visualstudio.com:v3/organization/project/repository");
+    let target = ForgeTarget::new("https://company.tld/tfs", Forge::AzureDevOps).unwrap();
+
+    let url = project_link(dir.path(), "origin", |_| Some(target)).unwrap();
+
+    assert_eq!(
+        url,
+        "https://company.tld/tfs/organization/project/_git/repository"
+    );
+}
+
+#[test]
 fn build_link_azure_devops_ssh_end_to_end() {
     let dir = init_repo("git@ssh.dev.azure.com:v3/organization/project/repository");
     commit_empty(dir.path());

@@ -172,31 +172,17 @@ pub fn detect_forge(host: &str) -> Option<Forge> {
     forge::detect(host)
 }
 
-struct ResolvedRemote {
-    target: ForgeTarget,
-    repository: String,
-}
-
 fn resolve_remote(
     remote: &RemoteInfo,
     target_for_remote: impl FnOnce(&RemoteInfo) -> Option<ForgeTarget>,
-) -> Result<ResolvedRemote> {
+) -> Result<forge::WebLocation> {
     let configured_target = target_for_remote(remote);
     let forge = match &configured_target {
         Some(target) => target.forge(),
         None => detect_forge(remote.hostname())
             .ok_or_else(|| Error::UnknownForge(remote.hostname().to_string()))?,
     };
-    let location = forge.web_location(remote, configured_target.as_ref())?;
-    let target = match configured_target {
-        Some(target) => target,
-        None => ForgeTarget::new(&location.base_url, forge)?,
-    };
-
-    Ok(ResolvedRemote {
-        target,
-        repository: location.repository,
-    })
+    forge.web_location(remote, configured_target)
 }
 
 /// Builds a URL for the repository project page.
