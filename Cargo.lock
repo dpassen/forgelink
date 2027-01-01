@@ -1279,9 +1279,9 @@ dependencies = [
 
 [[package]]
 name = "iri-string"
-version = "0.7.16"
+version = "0.7.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "63dd64ed620602c31575791a8799dec37451f7787ac6c191be72d74719caa4b4"
+checksum = "3f7aaee25b861acf3a662fdff34bd5b4201879152de94aed27b31a24ac3d647f"
 dependencies = [
  "memchr",
  "serde",
